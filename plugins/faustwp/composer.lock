@@ -125,16 +125,16 @@
         },
         {
             "name": "axepress/wp-graphql-stubs",
-            "version": "v2.29.0",
+            "version": "v2.30.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/AxeWP/wp-graphql-stubs.git",
-                "reference": "94aed47407ab1e6bd952e8bab450107e4586cfec"
+                "reference": "7d8466feb042560f42e2e73ade08a692fada0225"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/AxeWP/wp-graphql-stubs/zipball/94aed47407ab1e6bd952e8bab450107e4586cfec",
-                "reference": "94aed47407ab1e6bd952e8bab450107e4586cfec",
+                "url": "https://api.github.com/repos/AxeWP/wp-graphql-stubs/zipball/7d8466feb042560f42e2e73ade08a692fada0225",
+                "reference": "7d8466feb042560f42e2e73ade08a692fada0225",
                 "shasum": ""
             },
             "require": {
@@ -166,7 +166,7 @@
             ],
             "support": {
                 "issues": "https://github.com/AxeWP/wp-graphql-stubs/issues",
-                "source": "https://github.com/AxeWP/wp-graphql-stubs/tree/v2.29.0"
+                "source": "https://github.com/AxeWP/wp-graphql-stubs/tree/v2.30.0"
             },
             "funding": [
                 {
@@ -174,7 +174,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-21T06:52:42+00:00"
+            "time": "2026-12-04T13:21:40+00:00"
         },
         {
             "name": "behat/gherkin",
