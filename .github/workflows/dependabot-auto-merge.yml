@@ -8,7 +8,10 @@ permissions:
 jobs:
   auto-merge:
     name: Approve and auto-merge
-    if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]'
+    if: >-
+      github.repository == 'wpengine/faustjs' &&
+      github.actor == 'dependabot[bot]' &&
+      github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
