@@ -4,8 +4,6 @@ on:
   pull_request:
     branches-ignore:
       - 'next'
-    paths-ignore:
-      - '**/*.md'
 
 jobs:
   unit_test_plugin:
