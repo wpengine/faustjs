@@ -4,8 +4,6 @@ on:
   pull_request:
     branches-ignore:
       - 'next'
-    paths-ignore:
-      - '**/*.md'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
