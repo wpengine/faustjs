@@ -21,8 +21,7 @@ jobs:
       - id: metadata
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
 
-      # Dev-only and Actions bumps don't change what users install. Production,
-      # indirect (security) and major updates still wait for a human.
+      # Production, indirect and major updates still need a human review.
       - if: >-
           steps.metadata.outputs.update-type != 'version-update:semver-major' && (
             steps.metadata.outputs.dependency-type == 'direct:development' ||
