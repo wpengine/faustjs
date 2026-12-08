@@ -39,7 +39,6 @@
 		"rehackt": "^0.1.0",
 		"rimraf": "^6.1.3",
 		"sass": "^1.108.2",
-		"shx": "^0.4.0",
 		"symbol-observable": "^4.0.0",
 		"throat": "^6.0.2",
 		"ts-invariant": "^0.10.3",
@@ -78,7 +77,7 @@
 		"test": "jest",
 		"build-cjs": "tsc -p tsconfig-cjs.json",
 		"build-js": "tsc -p .",
-		"build-fonts": "mkdir -p dist/fonts && shx cp src/fonts/* dist/fonts",
+		"build-fonts": "node -e \"require('fs').cpSync('src/fonts', 'dist/fonts', { recursive: true })\"",
 		"build-styles": "sass src/styles/toolbar.scss dist/css/toolbar.css --embed-sources",
 		"watch-styles": "sass src/styles/toolbar.scss dist/css/toolbar.css --embed-sources --watch",
 		"watch-js": "concurrently \"npm:build-js -- --watch\" \"npm:build-cjs -- --watch\""
