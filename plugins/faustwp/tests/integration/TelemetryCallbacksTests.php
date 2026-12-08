@@ -78,7 +78,7 @@ class TelemetryCallbacksTests extends WP_UnitTestCase {
 	public function test_show_telemetry_prompt_shows_notice_when_user_selected_remind_me_later_and_current_time_is_after_reminder_time(): void {
 		$reminder_time = new \DateTime( '-1 day', new \DateTimeZone( 'UTC' ) );
 		faustwp_update_setting( 'telemetry_reminder', $reminder_time->getTimestamp() );
-		self::expectOutputString( telemetry_notice_text() );
+		self::expectOutputString( wp_kses_post( telemetry_notice_text() ) );
 		show_telemetry_prompt();
 	}
 }

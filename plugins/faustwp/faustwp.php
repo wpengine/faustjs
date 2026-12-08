@@ -12,7 +12,7 @@
  * Version: 1.9.2
  * Requires PHP: 7.4
  * Requires at least: 5.7
- * Tested up to: 7.0
+ * Tested up to: 7.2
  *
  * @package FaustWP
  */
