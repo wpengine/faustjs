@@ -22,9 +22,8 @@ jobs:
       # indirect (security) and major updates still wait for a human.
       - if: >-
           steps.metadata.outputs.update-type != 'version-update:semver-major' && (
-            steps.metadata.outputs.dependency-group == 'dev-dependencies' ||
-            steps.metadata.outputs.dependency-group == 'actions' ||
-            (steps.metadata.outputs.dependency-group == '' && steps.metadata.outputs.dependency-type == 'direct:development')
+            steps.metadata.outputs.dependency-type == 'direct:development' ||
+            steps.metadata.outputs.dependency-group == 'actions'
           )
         run: |
           gh pr review --approve "$PR_URL"
