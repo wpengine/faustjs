@@ -16,9 +16,9 @@ jobs:
         # oldest version we test. PHPCompatibility in the lint job covers PHP
         # 7.4, and the nightly job covers WordPress trunk.
         include:
-          - wordpress: '7.1'
+          - wordpress: '7.2'
             php: '8.5'
-          - wordpress: '7.0'
+          - wordpress: '7.1'
             php: '8.2'
           - wordpress: '6.8'
             php: '8.2'
