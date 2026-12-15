@@ -1,5 +1,12 @@
 # Faust
 
+## [1.9.3](https://github.com/wpengine/faustjs/compare/@faustwp/wordpress-plugin@1.9.2...@faustwp/wordpress-plugin@1.9.3) (2026-12-15)
+
+
+### Bug Fixes
+
+* **faustwp:** mark the plugin tested up to WordPress 7.2 ([#2755](https://github.com/wpengine/faustjs/issues/2755)) ([66586c1](https://github.com/wpengine/faustjs/commit/66586c1e9ebd7b26586250e38c0b9a724ded1fa5))
+
 ## [1.9.2](https://github.com/wpengine/faustjs/compare/@faustwp/wordpress-plugin@1.9.1...@faustwp/wordpress-plugin@1.9.2) (2026-11-03)
 
 
