@@ -3,7 +3,7 @@ Contributors: antpb, apmatthe, blakewpe, chriswiegman, claygriffiths, colin-murp
 Tags: faustjs, faust, headless, decoupled, composable-architecture
 Requires at least: 5.7
 Tested up to: 7.2
-Stable tag: 1.9.2
+Stable tag: 1.9.3
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -51,6 +51,13 @@ Maintenance release. Sites still on 1.8.0 should update to address GHSA-q6pm-r77
 
 == Changelog ==
 
+= 1.9.3 =
+
+
+### Bug Fixes
+
+* **faustwp:** mark the plugin tested up to WordPress 7.2 ([#2755](https://github.com/wpengine/faustjs/issues/2755)) ([66586c1](https://github.com/wpengine/faustjs/commit/66586c1e9ebd7b26586250e38c0b9a724ded1fa5))
+
 = 1.9.2 =
 
 
@@ -64,18 +71,5 @@ Maintenance release. Sites still on 1.8.0 should update to address GHSA-q6pm-r77
 ### Bug Fixes
 
 * **faustwp:** stop passing null to preg_match when a front-end URL is missing ([#2701](https://github.com/wpengine/faustjs/issues/2701)) ([cc616f2](https://github.com/wpengine/faustjs/commit/cc616f2163683b20ea32bffca6b1e9567e0241cf))
-
-= 1.9.0 =
-
-
-### Features
-
-* connect Faust.js to WordPress with an Application Password ([#2676](https://github.com/wpengine/faustjs/issues/2676)) ([f34412c](https://github.com/wpengine/faustjs/commit/f34412ca683c6663a5176ffb590845721ff59f34))
-
-
-### Bug Fixes
-
-* end the WordPress session when logging out of the frontend ([#2684](https://github.com/wpengine/faustjs/issues/2684)) ([f32eb6b](https://github.com/wpengine/faustjs/commit/f32eb6b3295a812354d405028c8d97b2ead173b5))
-* **faustwp:** make blockset files readable by the web server ([#2681](https://github.com/wpengine/faustjs/issues/2681)) ([89561a5](https://github.com/wpengine/faustjs/commit/89561a50384d4970a2f79e34c25e2b9c8beaec5d))
 
 [View the full changelog](https://github.com/wpengine/faustjs/blob/canary/plugins/faustwp/CHANGELOG.md)
