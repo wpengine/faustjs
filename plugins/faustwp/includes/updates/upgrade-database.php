@@ -30,6 +30,7 @@ function upgrade_database(): bool {
 		// Note these do not have to exactly match plugin version.
 		$update_versions = array(
 			'0.6.1' => 'upgrade_0_6_1',
+			'1.9.3' => 'upgrade_1_9_3',
 		);
 
 		foreach ( $update_versions as $version => $callback ) {
@@ -61,4 +62,15 @@ function upgrade_0_6_1(): bool {
 	delete_option( 'wpe_headless' );
 
 	return update_option( 'faustwp_settings', $settings );
+}
+
+/**
+ * Remove files that blockset uploads can no longer contain.
+ *
+ * @return bool Always true.
+ */
+function upgrade_1_9_3(): bool {
+	\WPE\FaustWP\Blocks\remove_disallowed_block_files();
+
+	return true;
 }

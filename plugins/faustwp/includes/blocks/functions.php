@@ -36,7 +36,8 @@ function handle_uploaded_blockset( $file ) {
 }
 
 /**
- * Processes the uploaded blockset file, unzips it, and replaces the old blocks directory.
+ * Processes the uploaded blockset file: unzips it into the temporary directory,
+ * checks the extracted files, and replaces the matching block directories.
  *
  * @param WP_Filesystem_Base $wp_filesystem Filesystem object.
  * @param array              $file The uploaded file details.
@@ -44,24 +45,140 @@ function handle_uploaded_blockset( $file ) {
  * @return WP_Error|bool True on success, WP_Error on failure.
  */
 function process_and_replace_blocks( $wp_filesystem, $file, $dirs ) {
-	$target_file = trailingslashit( $dirs['target'] ) . sanitize_file_name( basename( $file['name'] ) );
+	$zip_file = trailingslashit( $dirs['temp'] ) . sanitize_file_name( basename( $file['name'] ) );
+	// Unguessable, so extracted files can't be requested before they are checked.
+	$extract_dir = trailingslashit( $dirs['temp'] ) . 'extracted-' . wp_generate_password( 20, false );
 
-	$move_result = move_uploaded_file( $wp_filesystem, $file, $target_file );
-	if ( is_wp_error( $move_result ) ) {
-		return $move_result;
+	$result = move_uploaded_file( $wp_filesystem, $file, $zip_file );
+
+	if ( ! is_wp_error( $result ) ) {
+		$result = unzip_uploaded_file( $zip_file, $extract_dir );
 	}
 
-	$unzip_result = unzip_uploaded_file( $target_file, $dirs['target'] );
-	if ( is_wp_error( $unzip_result ) ) {
-		$wp_filesystem->delete( $target_file );
-		return $unzip_result;
+	if ( ! is_wp_error( $result ) ) {
+		$result = validate_extracted_blocks( $extract_dir );
+	}
+
+	if ( ! is_wp_error( $result ) ) {
+		$result = replace_blocks( $wp_filesystem, $extract_dir, $dirs['target'] );
+	}
+
+	cleanup_temp_directory( $wp_filesystem, $dirs['temp'] );
+
+	if ( is_wp_error( $result ) ) {
+		return $result;
 	}
 
 	match_blocks_permissions( $dirs['target'] );
 
-	cleanup_temp_directory( $wp_filesystem, $dirs['temp'] );
+	return true;
+}
+
+/**
+ * Whether a blockset file is a static asset.
+ *
+ * Blocks registered from block.json can make WordPress require PHP files next
+ * to them, and some servers run files such as evil.php.png, so no part of the
+ * name may be a server-side script extension either.
+ *
+ * @param string $filename The file name.
+ * @return bool
+ */
+function is_allowed_block_file( $filename ) {
+	$allowed_extensions = array( 'json', 'js', 'mjs', 'cjs', 'css', 'map', 'txt', 'svg', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'ico', 'woff', 'woff2', 'ttf', 'otf', 'eot' );
+
+	$parts = explode( '.', strtolower( wp_basename( $filename ) ) );
+	if ( count( $parts ) < 2 || ! in_array( array_pop( $parts ), $allowed_extensions, true ) ) {
+		return false;
+	}
+
+	array_shift( $parts );
+	foreach ( $parts as $part ) {
+		if ( preg_match( '/^(php\d*|phtml|pht|phar|phps|inc|cgi|pl|py|sh|asp|aspx|jsp|shtml|htaccess)$/', $part ) ) {
+			return false;
+		}
+	}
 
 	return true;
+}
+
+/**
+ * Checks that every extracted file is an allowed block asset.
+ *
+ * @param string $dir The directory the blockset was extracted to.
+ * @return WP_Error|true
+ */
+function validate_extracted_blocks( $dir ) {
+	try {
+		$paths = new \RecursiveIteratorIterator(
+			new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS ),
+			\RecursiveIteratorIterator::SELF_FIRST
+		);
+
+		foreach ( $paths as $path => $info ) {
+			if ( $info->isLink() || ( $info->isFile() && ! is_allowed_block_file( $path ) ) ) {
+				return new WP_Error(
+					'disallowed_file',
+					/* translators: %s: file path inside the blockset */
+					sprintf( esc_html__( 'The blockset contains a file type that is not allowed: %s', 'faustwp' ), esc_html( substr( $path, strlen( trailingslashit( $dir ) ) ) ) ),
+					array( 'status' => 400 )
+				);
+			}
+		}
+	} catch ( \UnexpectedValueException $e ) {
+		return new WP_Error( 'file_read_error', esc_html__( 'Could not read the extracted blockset', 'faustwp' ) );
+	}
+
+	return true;
+}
+
+/**
+ * Deletes files that blockset uploads aren't allowed to contain, which uploads
+ * from before the file type check may have left in the blocks directory.
+ *
+ * @return void
+ */
+function remove_disallowed_block_files() {
+	// The directory register_custom_blocks() loads blocks from.
+	$blocks_dir = trailingslashit( wp_upload_dir()['basedir'] ) . 'faustwp/blocks';
+	if ( ! is_dir( $blocks_dir ) ) {
+		return;
+	}
+
+	try {
+		$paths = new \RecursiveIteratorIterator(
+			new \RecursiveDirectoryIterator( $blocks_dir, \FilesystemIterator::SKIP_DOTS ),
+			\RecursiveIteratorIterator::CHILD_FIRST
+		);
+
+		foreach ( $paths as $path => $info ) {
+			if ( $info->isLink() || ( $info->isFile() && ! is_allowed_block_file( $path ) ) ) {
+				wp_delete_file( $path );
+			}
+		}
+	} catch ( \UnexpectedValueException $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
+		// Leave an unreadable directory as it is.
+	}
+}
+
+/**
+ * Replaces the block directories that the blockset contains, so files from an
+ * earlier upload don't stay behind.
+ *
+ * @param WP_Filesystem_Base $wp_filesystem Filesystem object.
+ * @param string             $from The directory the blockset was extracted to.
+ * @param string             $to   The blocks directory.
+ * @return WP_Error|true
+ */
+function replace_blocks( $wp_filesystem, $from, $to ) {
+	foreach ( (array) glob( trailingslashit( $from ) . '*', GLOB_ONLYDIR ) as $block_dir ) {
+		$existing = trailingslashit( $to ) . wp_basename( $block_dir );
+		if ( $wp_filesystem->exists( $existing ) ) {
+			$wp_filesystem->delete( $existing, true );
+		}
+	}
+
+	return copy_dir( $from, $to );
 }
 
 /**
@@ -168,7 +285,7 @@ function match_blocks_permissions( $blocks_dir ) {
 	$dir_perms  = $stat['mode'] & 0777;
 	$file_perms = $stat['mode'] & 0666;
 
-	// Only touch block directories; the uploaded zip stays as it is.
+	// Only touch block directories, not files such as zips from older uploads.
 	foreach ( (array) glob( trailingslashit( $blocks_dir ) . '*', GLOB_ONLYDIR ) as $block_dir ) {
 		if ( is_link( $block_dir ) ) {
 			continue;

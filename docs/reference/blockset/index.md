@@ -43,6 +43,9 @@ wp-blocks
 > [!NOTE]
 > See our [React Components to Blocks](/docs/how-to/custom-blocks/) how-to guide for more information on how to create React components that can be used as blocks in the Block Editor.
 
+> [!NOTE]
+> A blockset can only contain static files: JSON, JavaScript, CSS, source maps, images, fonts and text files. WordPress rejects a blockset with any other file type, and ignores a block's `render` and `variations` PHP files.
+
 ## `blockset` Command Usage
 
 The `blockset` command can be run by adding `faust blockset` to one or more of your `package.json` scripts, then running those scripts from the command line.

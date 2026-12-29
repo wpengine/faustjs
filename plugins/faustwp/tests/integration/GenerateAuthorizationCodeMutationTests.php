@@ -214,4 +214,26 @@ class GenerateAuthorizationCodeMutationTests extends \WP_UnitTestCase {
 		$this->assertNull( $payload['code'] );
 		$this->assertNotEmpty( $payload['error'] );
 	}
+
+	/**
+	 * Unknown accounts and wrong passwords get the same error, so the mutation
+	 * doesn't reveal which usernames and email addresses exist.
+	 */
+	public function test_credential_errors_do_not_reveal_whether_the_account_exists(): void {
+		$errors = array_map(
+			function ( $input ) {
+				$payload = $this->generate_authorization_code( $input );
+				$this->assertNull( $payload['code'] );
+				return $payload['error'];
+			},
+			array(
+				array( 'username' => 'no-such-user', 'password' => 'wrong-password' ),
+				array( 'username' => self::USERNAME, 'password' => 'wrong-password' ),
+				array( 'email' => 'no-such-user@example.com', 'password' => 'wrong-password' ),
+				array( 'email' => self::EMAIL, 'password' => 'wrong-password' ),
+			)
+		);
+
+		$this->assertSame( array( 'The username, email address, or password is incorrect.' ), array_values( array_unique( $errors ) ) );
+	}
 }

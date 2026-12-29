@@ -86,8 +86,10 @@ function handle_logout_request() {
 		wp_logout();
 	}
 
-	$fallback     = faustwp_get_setting( 'frontend_uri' ) ? faustwp_get_setting( 'frontend_uri' ) : home_url( '/' );
-	$redirect_uri = empty( $_GET['redirect_uri'] ) ? $fallback : wp_unslash( $_GET['redirect_uri'] ); // phpcs:ignore WordPress.Security
+	$fallback = faustwp_get_setting( 'frontend_uri' ) ? faustwp_get_setting( 'frontend_uri' ) : home_url( '/' );
+
+	// Only a valid logout URL may choose where to go, so it isn't an open redirect.
+	$redirect_uri = ( ! $user || empty( $_GET['redirect_uri'] ) ) ? $fallback : wp_unslash( $_GET['redirect_uri'] ); // phpcs:ignore WordPress.Security
 
 	wp_safe_redirect( wp_validate_redirect( $redirect_uri, $fallback ) );
 

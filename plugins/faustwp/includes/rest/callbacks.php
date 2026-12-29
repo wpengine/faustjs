@@ -330,15 +330,17 @@ function handle_rest_process_telemetry_callback( \WP_REST_Request $request ) {
 /**
  * Callback to check permissions for requests to `faustwp/v1/blockset`.
  *
- * Authorized if the 'secret_key' settings value and http header 'x-faustwp-secret' match,
- * or if the request uses an Application Password whose user can 'faustwp_upload_blocks'.
+ * Authorized if the request uses an Application Password whose user can
+ * 'faustwp_upload_blocks', or, on a single site, if the 'secret_key' settings
+ * value and http header 'x-faustwp-secret' match.
  *
  * @param \WP_REST_Request $request The current \WP_REST_Request object.
  *
  * @return bool True if current user can, false if else.
  */
 function rest_blockset_permission_callback( \WP_REST_Request $request ) {
-	return is_valid_secret_header( $request )
+	// On Multisite, site administrators can see their site's secret key.
+	return ( ! is_multisite() && is_valid_secret_header( $request ) )
 		|| current_application_password_user_can( 'faustwp_upload_blocks' );
 }
 

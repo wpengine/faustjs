@@ -349,9 +349,14 @@ function register_generate_ac_mutation() {
 				$authenticate = wp_authenticate( $identifier, $password );
 
 				if ( is_wp_error( $authenticate ) ) {
+					// Core's messages for these say whether the account exists.
+					$credential_errors = array( 'invalid_username', 'invalid_email', 'incorrect_password' );
+
 					return array(
 						'code'  => null,
-						'error' => $authenticate->get_error_message(),
+						'error' => in_array( $authenticate->get_error_code(), $credential_errors, true )
+							? __( 'The username, email address, or password is incorrect.', 'faustwp' )
+							: $authenticate->get_error_message(),
 					);
 				}
 

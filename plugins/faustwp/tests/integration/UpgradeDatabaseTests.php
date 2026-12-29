@@ -90,4 +90,27 @@ class UpgradeDatabaseTests extends WP_UnitTestCase {
 
 		return implode( '.', $version_parts );
 	}
+
+	/**
+	 * @covers ::\WPE\FaustWP\Updates\upgrade_1_9_3()
+	 */
+	public function test_upgrade_1_9_3_removes_disallowed_block_files(): void {
+		$blocks_dir = trailingslashit( wp_upload_dir()['basedir'] ) . 'faustwp/blocks';
+		wp_mkdir_p( "$blocks_dir/my-block" );
+		file_put_contents( "$blocks_dir/my-block/block.json", '{}' );
+		file_put_contents( "$blocks_dir/my-block/index.asset.php", '<?php' );
+		file_put_contents( "$blocks_dir/my-block/shell.php.png", '' );
+		file_put_contents( "$blocks_dir/blocks.zip", '' );
+
+		try {
+			self::assertTrue( \WPE\FaustWP\Updates\upgrade_1_9_3() );
+
+			self::assertFileExists( "$blocks_dir/my-block/block.json" );
+			self::assertFileDoesNotExist( "$blocks_dir/my-block/index.asset.php" );
+			self::assertFileDoesNotExist( "$blocks_dir/my-block/shell.php.png" );
+			self::assertFileDoesNotExist( "$blocks_dir/blocks.zip" );
+		} finally {
+			exec( 'rm -rf ' . escapeshellarg( dirname( $blocks_dir ) ) );
+		}
+	}
 }

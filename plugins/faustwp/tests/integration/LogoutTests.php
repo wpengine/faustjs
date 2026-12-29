@@ -148,6 +148,14 @@ class LogoutTests extends \WP_UnitTestCase {
 		$this->assertSame( $user->ID, get_current_user_id() );
 	}
 
+	public function test_an_invalid_logout_code_ignores_the_redirect_uri() {
+		$_GET['redirect_uri'] = 'http://localhost:4000/';
+
+		$this->visit_logout_url( add_query_arg( 'faust_logout', 'not-a-code', home_url( '/' ) ) );
+
+		$this->assertSame( 'http://frontend.local', $this->redirected_to );
+	}
+
 	public function test_redirects_to_other_hosts_fall_back_to_the_frontend() {
 		$user = self::factory()->user->create_and_get();
 		$_GET['redirect_uri'] = 'https://evil.example/';

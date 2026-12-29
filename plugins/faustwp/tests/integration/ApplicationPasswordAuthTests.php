@@ -67,7 +67,18 @@ class ApplicationPasswordAuthTests extends \WP_UnitTestCase {
 		$request->set_header( 'x-faustwp-secret', self::SECRET );
 
 		$this->assertTrue( rest_authorize_permission_callback( $request ) );
-		$this->assertTrue( rest_blockset_permission_callback( $request ) );
+		$this->assertSame( ! is_multisite(), rest_blockset_permission_callback( $request ) );
+	}
+
+	public function test_blockset_rejects_the_secret_header_on_multisite() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+
+		$request = $this->request( '/faustwp/v1/blockset' );
+		$request->set_header( 'x-faustwp-secret', self::SECRET );
+
+		$this->assertFalse( rest_blockset_permission_callback( $request ) );
 	}
 
 	public function test_authorize_accepts_an_administrators_application_password() {

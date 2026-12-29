@@ -137,13 +137,8 @@ class BlockFunctionTests extends FaustUnitTest {
     }
 
     /**
-     * Regression guard for #2311: when unzip_uploaded_file() returns a WP_Error,
-     * process_and_replace_blocks() must call $wp_filesystem->delete( $target_file )
-     * before returning, so the orphaned zip doesn't accumulate at the predictable
-     * path under wp-content/uploads/faustwp/blocks/.
-     *
-     * Verified red-on-revert: removing the delete line from
-     * includes/blocks/functions.php fails this test's Mockery once() expectation.
+     * #2311: a failed unzip must not leave the uploaded zip behind. The zip is
+     * in the temporary directory, so cleaning that up removes it.
      */
     public function test_process_and_replace_blocks_cleans_up_on_unzip_failure() {
         $file = [
@@ -153,47 +148,31 @@ class BlockFunctionTests extends FaustUnitTest {
         ];
         $dirs = [
             'target' => '/uploads/blocks',
-            'temp'   => '/uploads/blocks/tmp',
+            'temp'   => '/uploads/tmp_blocks',
         ];
-        $target_file = '/uploads/blocks/mock.zip';
-        $error       = new WP_Error( 'unzip_error', 'mock unzip failure' );
+        $error          = new WP_Error( 'unzip_error', 'mock unzip failure' );
+        $cleanup_called = false;
 
         stubs([
-            // Internal helpers: success on move, error on unzip. cleanup must NOT
-            // run on the error path; if it does, fail loudly so we catch a future
-            // regression where the early return is removed.
             'WPE\FaustWP\Blocks\move_uploaded_file'     => true,
             'WPE\FaustWP\Blocks\unzip_uploaded_file'    => $error,
-            'WPE\FaustWP\Blocks\cleanup_temp_directory' => function () {
-                throw new \LogicException( 'cleanup_temp_directory must not run on the unzip-failure path' );
+            'WPE\FaustWP\Blocks\replace_blocks'         => function () {
+                throw new \LogicException( 'replace_blocks must not run when unzipping fails' );
             },
-            // WP global helpers: keep the target-file path deterministic so the
-            // Mockery ->with() expectation matches without depending on Brain
-            // Monkey's default passthroughs.
-            'trailingslashit'    => function ( $s ) { return rtrim( $s, '/' ) . '/'; },
-            'sanitize_file_name' => function ( $s ) { return $s; },
+            'WPE\FaustWP\Blocks\cleanup_temp_directory' => function () use ( &$cleanup_called ) {
+                $cleanup_called = true;
+            },
         ]);
 
         $filesystem = Mockery::mock( 'WP_Filesystem_Base' );
-        $filesystem->shouldReceive( 'delete' )
-            ->with( $target_file )
-            ->once();
 
         $result = Blocks\process_and_replace_blocks( $filesystem, $file, $dirs );
 
-        $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( $error, $result );
+        $this->assertTrue( $cleanup_called, 'cleanup_temp_directory must run when unzipping fails.' );
     }
 
-    /**
-     * Success path: when both move and unzip succeed, process_and_replace_blocks()
-     * must NOT call $wp_filesystem->delete( $target_file ) (the extracted blocks
-     * remain in place) and must invoke cleanup_temp_directory() for the staging dir.
-     *
-     * Inverse of the regression-guard test above: catches a future change that
-     * over-aggressively deletes the target on the happy path.
-     */
-    public function test_process_and_replace_blocks_success_path_does_not_delete_target() {
+    public function test_process_and_replace_blocks_success_path() {
         $file = [
             'name'     => 'mock.zip',
             'type'     => 'application/zip',
@@ -201,27 +180,190 @@ class BlockFunctionTests extends FaustUnitTest {
         ];
         $dirs = [
             'target' => '/uploads/blocks',
-            'temp'   => '/uploads/blocks/tmp',
+            'temp'   => '/uploads/tmp_blocks',
         ];
 
         $cleanup_called = false;
         stubs([
-            'WPE\FaustWP\Blocks\move_uploaded_file'     => true,
-            'WPE\FaustWP\Blocks\unzip_uploaded_file'    => true,
-            'WPE\FaustWP\Blocks\cleanup_temp_directory' => function () use ( &$cleanup_called ) {
+            'WPE\FaustWP\Blocks\move_uploaded_file'        => true,
+            'WPE\FaustWP\Blocks\unzip_uploaded_file'       => true,
+            'WPE\FaustWP\Blocks\validate_extracted_blocks' => true,
+            'WPE\FaustWP\Blocks\replace_blocks'            => true,
+            'WPE\FaustWP\Blocks\match_blocks_permissions'  => null,
+            'WPE\FaustWP\Blocks\cleanup_temp_directory'    => function () use ( &$cleanup_called ) {
                 $cleanup_called = true;
             },
-            'trailingslashit'    => function ( $s ) { return rtrim( $s, '/' ) . '/'; },
-            'sanitize_file_name' => function ( $s ) { return $s; },
         ]);
 
         $filesystem = Mockery::mock( 'WP_Filesystem_Base' );
-        $filesystem->shouldNotReceive( 'delete' );
 
-        $result = Blocks\process_and_replace_blocks( $filesystem, $file, $dirs );
-
-        $this->assertTrue( $result );
+        $this->assertTrue( Blocks\process_and_replace_blocks( $filesystem, $file, $dirs ) );
         $this->assertTrue( $cleanup_called, 'cleanup_temp_directory must run on the success path.' );
+    }
+
+    /**
+     * @dataProvider block_file_provider
+     */
+    public function test_is_allowed_block_file( $filename, $allowed ) {
+        $this->assertSame( $allowed, Blocks\is_allowed_block_file( $filename ) );
+    }
+
+    public function block_file_provider() {
+        return [
+            [ 'my-block/block.json', true ],
+            [ 'my-block/index.js', true ],
+            [ 'my-block/index.asset.json', true ],
+            [ 'my-block/style-index.css', true ],
+            [ 'my-block/index.js.map', true ],
+            [ 'my-block/index.js.LICENSE.txt', true ],
+            [ 'my-block/fonts/Inter.WOFF2', true ],
+            [ 'my-block/render.php', false ],
+            [ 'my-block/index.asset.php', false ],
+            [ 'my-block/evil.PHP', false ],
+            [ 'my-block/evil.phtml', false ],
+            [ 'my-block/evil.php5', false ],
+            [ 'my-block/evil.phar', false ],
+            [ 'my-block/evil.php.png', false ],
+            [ 'my-block/evil.phtml.js', false ],
+            [ 'my-block/.htaccess', false ],
+            [ 'my-block/.user.ini', false ],
+            [ 'my-block/README', false ],
+            [ 'my-block/archive.zip', false ],
+        ];
+    }
+
+    public function test_validate_extracted_blocks() {
+        $dir = sys_get_temp_dir() . '/faustwp-extracted-' . uniqid();
+        mkdir( "$dir/my-block/build", 0755, true );
+        file_put_contents( "$dir/my-block/block.json", '{}' );
+        file_put_contents( "$dir/my-block/build/index.js", '' );
+
+        try {
+            $this->assertTrue( Blocks\validate_extracted_blocks( $dir ) );
+
+            file_put_contents( "$dir/my-block/build/index.asset.php", '<?php' );
+            $result = Blocks\validate_extracted_blocks( $dir );
+            $this->assertInstanceOf( WP_Error::class, $result );
+            $this->assertSame( 'disallowed_file', $result->get_error_code() );
+            $this->assertStringContainsString( 'my-block/build/index.asset.php', $result->get_error_message() );
+
+            unlink( "$dir/my-block/build/index.asset.php" );
+            symlink( '/etc', "$dir/my-block/link.json" );
+            $this->assertInstanceOf( WP_Error::class, Blocks\validate_extracted_blocks( $dir ) );
+        } finally {
+            exec( 'rm -rf ' . escapeshellarg( $dir ) );
+        }
+    }
+
+    /**
+     * Uploads a real zip through process_and_replace_blocks().
+     *
+     * @param array $entries Zip entry name => contents.
+     */
+    private function upload_zip( array $entries, array $dirs ) {
+        WP_Filesystem();
+        global $wp_filesystem;
+
+        $zip_path = sys_get_temp_dir() . '/faustwp-upload-' . uniqid() . '.zip';
+        $zip      = new \ZipArchive();
+        $zip->open( $zip_path, \ZipArchive::CREATE );
+        foreach ( $entries as $name => $contents ) {
+            $zip->addFromString( $name, $contents );
+        }
+        $zip->close();
+
+        Blocks\ensure_directories_exist( $dirs );
+
+        return Blocks\process_and_replace_blocks(
+            $wp_filesystem,
+            [ 'name' => 'blocks.zip', 'type' => 'application/zip', 'tmp_name' => $zip_path ],
+            $dirs
+        );
+    }
+
+    public function test_process_and_replace_blocks_rejects_php_and_extracts_nothing() {
+        $base = sys_get_temp_dir() . '/faustwp-' . uniqid();
+        $dirs = [ 'target' => "$base/blocks", 'temp' => "$base/tmp_blocks" ];
+
+        try {
+            $result = $this->upload_zip(
+                [
+                    'evil/block.json'     => '{"name":"evil/poc","viewScript":"file:./evil.js"}',
+                    'evil/evil.js'        => '',
+                    'evil/evil.asset.php' => '<?php',
+                ],
+                $dirs
+            );
+
+            $this->assertInstanceOf( WP_Error::class, $result );
+            $this->assertFileDoesNotExist( "$base/blocks/evil" );
+            $this->assertFileDoesNotExist( "$base/tmp_blocks" );
+        } finally {
+            exec( 'rm -rf ' . escapeshellarg( $base ) );
+        }
+    }
+
+    public function test_process_and_replace_blocks_replaces_uploaded_block_directories() {
+        $base = sys_get_temp_dir() . '/faustwp-' . uniqid();
+        $dirs = [ 'target' => "$base/blocks", 'temp' => "$base/tmp_blocks" ];
+        mkdir( "$base/blocks/my-block", 0755, true );
+        mkdir( "$base/blocks/other-block", 0755, true );
+        file_put_contents( "$base/blocks/my-block/old.js", '' );
+        file_put_contents( "$base/blocks/other-block/block.json", '{}' );
+
+        try {
+            $result = $this->upload_zip(
+                [
+                    'my-block/block.json' => '{"name":"my/block"}',
+                    'my-block/index.js'   => '',
+                ],
+                $dirs
+            );
+
+            $this->assertTrue( $result );
+            $this->assertFileExists( "$base/blocks/my-block/block.json" );
+            $this->assertFileExists( "$base/blocks/my-block/index.js" );
+            $this->assertFileDoesNotExist( "$base/blocks/my-block/old.js" );
+            $this->assertFileExists( "$base/blocks/other-block/block.json", 'Blocks missing from the upload must be kept.' );
+            $this->assertFileDoesNotExist( "$base/tmp_blocks" );
+        } finally {
+            exec( 'rm -rf ' . escapeshellarg( $base ) );
+        }
+    }
+
+    public function test_restrict_uploaded_block_metadata() {
+        $dir = sys_get_temp_dir() . '/faustwp-block-' . uniqid();
+        mkdir( $dir );
+        file_put_contents( "$dir/view.asset.php", '<?php' );
+
+        try {
+            $metadata = Blocks\restrict_uploaded_block_metadata(
+                [
+                    'file'             => "$dir/block.json",
+                    'name'             => 'my/block',
+                    'render'           => 'file:./render.php',
+                    'variations'       => 'file:./variations.php',
+                    'editorScript'     => 'file:./index.js',
+                    'viewScript'       => 'file:./view.js',
+                    'viewScriptModule' => [ 'file:./view.js', 'file:./module.js' ],
+                    'script'           => 'wp-blocks',
+                    'style'            => 'file:./style.css',
+                ]
+            );
+
+            $this->assertArrayNotHasKey( 'render', $metadata );
+            $this->assertArrayNotHasKey( 'variations', $metadata );
+            $this->assertArrayNotHasKey( 'viewScript', $metadata );
+            $this->assertSame( 'file:./index.js', $metadata['editorScript'] );
+            $this->assertSame( [ 'file:./module.js' ], $metadata['viewScriptModule'] );
+            $this->assertSame( 'wp-blocks', $metadata['script'] );
+            $this->assertSame( 'file:./style.css', $metadata['style'] );
+
+            $variations = [ [ 'name' => 'one' ] ];
+            $this->assertSame( $variations, Blocks\restrict_uploaded_block_metadata( [ 'variations' => $variations ] )['variations'] );
+        } finally {
+            exec( 'rm -rf ' . escapeshellarg( $dir ) );
+        }
     }
 
     /**
@@ -251,7 +393,7 @@ class BlockFunctionTests extends FaustUnitTest {
             $this->assertSame( 0755, $perms( "$blocks_dir/my-block/build" ) );
             $this->assertSame( 0644, $perms( "$blocks_dir/my-block/block.json" ) );
             $this->assertSame( 0644, $perms( "$blocks_dir/my-block/build/index.js" ) );
-            $this->assertSame( 0600, $perms( "$blocks_dir/blocks.zip" ), 'The uploaded zip must be left alone.' );
+            $this->assertSame( 0600, $perms( "$blocks_dir/blocks.zip" ), 'Files outside block directories must be left alone.' );
         } finally {
             exec( 'rm -rf ' . escapeshellarg( $blocks_dir ) );
         }

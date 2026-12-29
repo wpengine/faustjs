@@ -37,6 +37,8 @@ function register_custom_blocks() {
 	// Scan the directory for subdirectories (each representing a block).
 	$block_dirs = array_filter( glob( $base_dir . '*' ), 'is_dir' );
 
+	add_filter( 'block_type_metadata', __NAMESPACE__ . '\\restrict_uploaded_block_metadata' );
+
 	foreach ( $block_dirs as $dir ) {
 		$metadata_file = trailingslashit( $dir ) . 'block.json';
 		$asset_file    = trailingslashit( $dir ) . 'index.asset.json';
@@ -81,7 +83,60 @@ function register_custom_blocks() {
 		}
 	}
 
+	remove_filter( 'block_type_metadata', __NAMESPACE__ . '\\restrict_uploaded_block_metadata' );
+
 	$initialized = true;
+}
+
+/**
+ * Callback for WordPress 'block_type_metadata' filter, added only while
+ * uploaded blocks are registered.
+ *
+ * Removes the block.json fields that make WordPress require a PHP file:
+ * 'render', a 'variations' file, and scripts with a .asset.php file.
+ *
+ * @param array $metadata Block metadata from block.json.
+ * @return array
+ */
+function restrict_uploaded_block_metadata( $metadata ) {
+	unset( $metadata['render'] );
+
+	if ( isset( $metadata['variations'] ) && is_string( $metadata['variations'] ) ) {
+		unset( $metadata['variations'] );
+	}
+
+	if ( empty( $metadata['file'] ) ) {
+		return $metadata;
+	}
+
+	$dir = dirname( $metadata['file'] );
+
+	foreach ( $metadata as $field => $value ) {
+		if ( false === stripos( $field, 'script' ) || ! ( is_string( $value ) || is_array( $value ) ) ) {
+			continue;
+		}
+
+		$scripts = array_values(
+			array_filter(
+				(array) $value,
+				function ( $script ) use ( $dir ) {
+					if ( ! is_string( $script ) ) {
+						return false;
+					}
+					$path = remove_block_asset_path_prefix( $script );
+					return $path === $script || ! file_exists( $dir . '/' . substr_replace( $path, '.asset.php', - strlen( '.js' ) ) );
+				}
+			)
+		);
+
+		if ( empty( $scripts ) ) {
+			unset( $metadata[ $field ] );
+		} else {
+			$metadata[ $field ] = is_string( $value ) ? $scripts[0] : $scripts;
+		}
+	}
+
+	return $metadata;
 }
 
 add_filter( 'style_loader_src', __NAMESPACE__ . '\\correct_asset_src_for_uploads_dir', 10, 2 );
