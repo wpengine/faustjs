@@ -529,7 +529,10 @@ describe('handleSitemapPath()', () => {
 			return Promise.resolve({
 				ok: true,
 				status: 200,
-				headers: { get: (name: string) => name === 'content-type' ? 'application/xml' : null },
+				headers: {
+					get: (name: string) =>
+						name === 'content-type' ? 'application/xml' : null,
+				},
 				text: () => Promise.resolve(invalidSitemapXML),
 			}) as Promise<Response>;
 		});
@@ -553,7 +556,10 @@ describe('handleSitemapPath()', () => {
 			return Promise.resolve({
 				ok: true,
 				status: 200,
-				headers: { get: (name: string) => name === 'content-type' ? 'application/xml' : null },
+				headers: {
+					get: (name: string) =>
+						name === 'content-type' ? 'application/xml' : null,
+				},
 				text: () => Promise.resolve(validSitemapXML),
 			}) as Promise<Response>;
 		});
@@ -600,7 +606,10 @@ describe('handleSitemapPath()', () => {
 			return Promise.resolve({
 				ok: true,
 				status: 200,
-				headers: { get: (name: string) => name === 'content-type' ? 'application/xml' : null },
+				headers: {
+					get: (name: string) =>
+						name === 'content-type' ? 'application/xml' : null,
+				},
 				text: () => Promise.resolve(validSitemap1RecordXML),
 			}) as Promise<Response>;
 		});
@@ -838,29 +847,26 @@ describe('handleSitemapPath()', () => {
 		['a fragment', 'http://headless.local/sitemap.xml#fragment'],
 		['dot segments', 'http://headless.local/../etc/passwd'],
 		['no .xml extension', 'http://headless.local/wp-admin'],
-	])(
-		'does not follow a redirect whose target path is %s',
-		async (name, to) => {
-			const fetchSpy = jest
-				.spyOn(global, 'fetch')
-				.mockReset()
-				.mockImplementationOnce(() =>
-					Promise.resolve(
-						new Response(null, { status: 301, headers: { location: to } }),
-					),
-				)
-				.mockImplementation(sitemapResponse);
+	])('does not follow a redirect whose target path is %s', async (name, to) => {
+		const fetchSpy = jest
+			.spyOn(global, 'fetch')
+			.mockReset()
+			.mockImplementationOnce(() =>
+				Promise.resolve(
+					new Response(null, { status: 301, headers: { location: to } }),
+				),
+			)
+			.mockImplementation(sitemapResponse);
 
-			const result = await createSitemaps.handleSitemapPath(
-				requestFor('post-sitemap.xml'),
-				config,
-			);
+		const result = await createSitemaps.handleSitemapPath(
+			requestFor('post-sitemap.xml'),
+			config,
+		);
 
-			expect(result).toBeUndefined();
-			// Only the first fetch should have been called — the redirect was not followed.
-			expect(fetchSpy).toHaveBeenCalledTimes(1);
-		},
-	);
+		expect(result).toBeUndefined();
+		// Only the first fetch should have been called — the redirect was not followed.
+		expect(fetchSpy).toHaveBeenCalledTimes(1);
+	});
 
 	// --- Review change 3: redirect response body is cancelled ---
 
