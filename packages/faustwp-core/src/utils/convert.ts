@@ -96,6 +96,21 @@ export function parseUrl(url: string | undefined): ParsedUrlInfo | undefined {
 /* eslint-enable consistent-return */
 
 /**
+ * decodeURIComponent() that returns undefined for malformed input instead of
+ * throwing.
+ *
+ * @param {string} value
+ * @returns {string | undefined}
+ */
+function safeDecodeURIComponent(value: string): string | undefined {
+	try {
+		return decodeURIComponent(value);
+	} catch {
+		return undefined;
+	}
+}
+
+/**
  * Gets query parameters from a url or search string
  *
  * @export
@@ -124,8 +139,8 @@ export function getQueryParam(url: string, param: string): string {
 
 	for (let i = 0; i < params.length; i += 1) {
 		const pair = params[i].split('=');
-		if (decodeURIComponent(pair[0]) === param) {
-			return decodeURIComponent(pair[1]);
+		if (safeDecodeURIComponent(pair[0]) === param) {
+			return safeDecodeURIComponent(pair[1]) ?? '';
 		}
 	}
 

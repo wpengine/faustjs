@@ -69,6 +69,13 @@ describe('utils/convert', () => {
 		expect(getQueryParam(url, 'test2')).toBe('bar');
 	});
 
+	test('getQueryParam() ignores malformed percent-encoding', () => {
+		const url = 'https://developers.wpengine.com';
+		expect(getQueryParam(`${url}?code=%`, 'code')).toBe('');
+		expect(getQueryParam(`${url}?code=%E0%A4%A`, 'code')).toBe('');
+		expect(getQueryParam(`${url}?%E0%A4%A=x&code=abc`, 'code')).toBe('abc');
+	});
+
 	test('getUrlPath() returns "/" for empty urls', () => {
 		expect(getUrlPath()).toBe('/');
 		expect(getUrlPath('https://developers.wpengine.com')).toBe('/');

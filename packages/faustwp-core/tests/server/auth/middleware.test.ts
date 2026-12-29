@@ -9,6 +9,26 @@ import * as getWpUrl from '../../../src/lib/getWpUrl';
 import * as getWpSecret from '../../../src/lib/getWpSecret';
 
 describe('auth/middleware', () => {
+	test('authorizeHandler sends a 401 for a malformed code instead of throwing', async () => {
+		const req: IncomingMessage = {
+			url: '/api/faust/auth/token?code=%E0%A4%A',
+			headers: {},
+		} as any;
+
+		const res: ServerResponse = {
+			setHeader() {},
+			writeHead() {},
+			end() {},
+		} as any;
+
+		const endSpy = jest.spyOn(res, 'end');
+
+		await authorizeHandler(req, res);
+
+		expect(res.statusCode).toBe(401);
+		expect(endSpy).toBeCalledWith(JSON.stringify({ error: 'Unauthorized' }));
+	});
+
 	test('authorizeHandler will send a 401 when there is no code or refresh token', async () => {
 		const req: IncomingMessage = {
 			headers: {},
@@ -106,6 +126,7 @@ describe('auth/middleware', () => {
 		} as any;
 
 		const endSpy = jest.spyOn(res, 'end');
+		const setHeaderSpy = jest.spyOn(res, 'setHeader');
 		const warningSpy = jest.spyOn(console, 'log').mockImplementation(jest.fn());
 		const successResponse = {
 			message: 'Successfully called deprecated endpoint.',
@@ -130,7 +151,16 @@ describe('auth/middleware', () => {
 		expect(warningSpy).toBeCalled();
 		expect(endSpy).toBeCalled();
 		expect(res.statusCode).toBe(200);
-		expect(endSpy).toBeCalledWith(JSON.stringify(successResponse));
+		expect(setHeaderSpy).toBeCalledWith('Cache-Control', 'no-store');
+		expect(endSpy).toBeCalledWith(
+			JSON.stringify({ accessToken: 'valid-at', accessTokenExpiration: 10000 }),
+		);
+		expect(setHeaderSpy).toBeCalledWith(
+			'Set-Cookie',
+			expect.stringContaining(
+				encodeURIComponent(Buffer.from('valid-rt').toString('base64')),
+			),
+		);
 
 		endSpy.mockRestore();
 		warningSpy.mockRestore();

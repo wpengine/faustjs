@@ -10,8 +10,6 @@ import { OAuth } from './token.js';
 export interface AuthorizeResponse {
 	accessToken: string;
 	accessTokenExpiration: number;
-	refreshToken: string;
-	refreshTokenExpiration: number;
 }
 
 /**
@@ -33,6 +31,8 @@ export async function authorizeHandler(
 	const oauth = new OAuth(new Cookies(req, res));
 	const refreshToken = oauth.getRefreshToken();
 
+	res.setHeader('Cache-Control', 'no-store');
+
 	if (!refreshToken && !code) {
 		res.statusCode = 401;
 		res.setHeader('Content-Type', 'application/json');
@@ -47,7 +47,12 @@ export async function authorizeHandler(
 		if (oauth.isOAuthTokens(result)) {
 			oauth.setRefreshToken(result.refreshToken);
 			res.statusCode = 200;
-			res.end(JSON.stringify(result));
+			// The refresh token stays in the httpOnly cookie, out of reach of page scripts.
+			const body: AuthorizeResponse = {
+				accessToken: result.accessToken,
+				accessTokenExpiration: result.accessTokenExpiration,
+			};
+			res.end(JSON.stringify(body));
 		} else {
 			const {
 				response: { status },
