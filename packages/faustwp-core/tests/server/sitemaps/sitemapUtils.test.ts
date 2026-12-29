@@ -74,3 +74,46 @@ describe('createSitemap()', () => {
 		expect(xml).toMatchSnapshot();
 	});
 });
+
+describe('XML escaping', () => {
+	const markup = `</loc><b a="1" c='2'>&]]>`;
+	const escaped =
+		'&lt;/loc&gt;&lt;b a=&quot;1&quot; c=&apos;2&apos;&gt;&amp;]]&gt;';
+
+	it('escapes every value of a sitemap index', async () => {
+		const xml = await sitemapUtils
+			.createSitemapIndex([{ loc: markup, lastmod: markup }])
+			.text();
+
+		expect(xml).toContain(`<loc>${escaped}</loc>`);
+		expect(xml).toContain(`<lastmod>${escaped}</lastmod>`);
+	});
+
+	it('escapes every value of a sitemap', async () => {
+		const xml = await sitemapUtils
+			.createSitemap([
+				{
+					loc: markup,
+					lastmod: markup,
+					changefreq: markup,
+					priority: markup,
+				} as unknown as sitemapUtils.SitemapSchemaUrlElement,
+			])
+			.text();
+
+		['loc', 'lastmod', 'changefreq', 'priority'].forEach((tag) => {
+			expect(xml).toContain(`<${tag}>${escaped}</${tag}>`);
+		});
+	});
+
+	it.each([
+		['http://localhost/?a=1&b=2', 'http://localhost/?a=1&amp;b=2'],
+		['http://localhost/?a=1&amp;b=2', 'http://localhost/?a=1&amp;b=2'],
+		['http://localhost/?a=1&#038;b=2', 'http://localhost/?a=1&#038;b=2'],
+		['http://localhost/?a=1&copy=2', 'http://localhost/?a=1&amp;copy=2'],
+	])('writes %s with each ampersand escaped once', async (loc, expected) => {
+		const xml = await sitemapUtils.createSitemap([{ loc }]).text();
+
+		expect(xml).toContain(`<loc>${expected}</loc>`);
+	});
+});

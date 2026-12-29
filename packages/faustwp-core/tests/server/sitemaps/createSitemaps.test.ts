@@ -513,7 +513,7 @@ describe('handleSitemapPath()', () => {
 		});
 
 		const req = {
-			url: 'http://localhost:3000/sitemap-posts.xml',
+			url: 'http://localhost:3000/sitemap.xml?sitemap=sitemap-posts.xml',
 		} as NextRequest;
 
 		const config: GetSitemapPropsConfig = {
@@ -529,12 +529,13 @@ describe('handleSitemapPath()', () => {
 			return Promise.resolve({
 				ok: true,
 				status: 200,
+				headers: { get: (name: string) => name === 'content-type' ? 'application/xml' : null },
 				text: () => Promise.resolve(invalidSitemapXML),
 			}) as Promise<Response>;
 		});
 
 		const req = {
-			url: 'http://localhost:3000/sitemap-posts.xml',
+			url: 'http://localhost:3000/sitemap.xml?sitemap=sitemap-posts.xml',
 		} as NextRequest;
 
 		const config: GetSitemapPropsConfig = {
@@ -552,12 +553,13 @@ describe('handleSitemapPath()', () => {
 			return Promise.resolve({
 				ok: true,
 				status: 200,
+				headers: { get: (name: string) => name === 'content-type' ? 'application/xml' : null },
 				text: () => Promise.resolve(validSitemapXML),
 			}) as Promise<Response>;
 		});
 
 		const req = {
-			url: 'http://localhost:5000/sitemap-pages.xml',
+			url: 'http://localhost:5000/sitemap.xml?sitemap=sitemap-pages.xml',
 		} as NextRequest;
 
 		const config: GetSitemapPropsConfig = {
@@ -598,12 +600,13 @@ describe('handleSitemapPath()', () => {
 			return Promise.resolve({
 				ok: true,
 				status: 200,
+				headers: { get: (name: string) => name === 'content-type' ? 'application/xml' : null },
 				text: () => Promise.resolve(validSitemap1RecordXML),
 			}) as Promise<Response>;
 		});
 
 		const req = {
-			url: 'http://localhost:3000/sitemap-pages.xml',
+			url: 'http://localhost:3000/sitemap.xml?sitemap=sitemap-pages.xml',
 		} as NextRequest;
 
 		const config: GetSitemapPropsConfig = {
@@ -619,5 +622,269 @@ describe('handleSitemapPath()', () => {
 		];
 
 		expect(createSitemapSpy).toHaveBeenCalledWith(expectedUrls);
+	});
+
+	const config: GetSitemapPropsConfig = {
+		frontendUrl: 'http://localhost:3000',
+	};
+
+	const requestFor = (sitemap: string) =>
+		({ url: `/sitemap.xml?sitemap=${sitemap}` } as NextRequest);
+
+	const redirectTo = (location: string, status = 301) =>
+		Promise.resolve(new Response(null, { status, headers: { location } }));
+
+	const sitemapResponse = () =>
+		Promise.resolve(
+			new Response(validSitemapXML, {
+				headers: { 'content-type': 'application/xml' },
+			}),
+		);
+
+	it.each([
+		'wp-sitemap-posts-post-1.xml',
+		'wp-sitemap-taxonomies-post_tag-2.xml',
+		'/post-sitemap2.xml',
+		'locations.xml',
+		'blog/wp-sitemap-users-1.xml',
+		'index.php/wp-sitemap-posts-page-1.xml',
+		'blog%2Fpost-sitemap.xml',
+	])('requests the sitemap file %s from WordPress', async (path) => {
+		const fetchSpy = jest
+			.spyOn(global, 'fetch')
+			.mockReset()
+			.mockImplementationOnce(sitemapResponse);
+
+		const result = await createSitemaps.handleSitemapPath(
+			requestFor(path),
+			config,
+		);
+
+		expect(result?.status).toBe(200);
+		expect(fetchSpy.mock.calls[0][0]).toBe(
+			`http://headless.local/${decodeURIComponent(path).replace(/^\//, '')}`,
+		);
+	});
+
+	it.each([
+		['an empty path', ''],
+		['a page', 'sample-page'],
+		['a query string', 'index.php?graphql'],
+		['an encoded query string', 'index.php%3Fgraphql%26query%3Dx.xml'],
+		['a query string only', '%3Ffaust_logout%3Dx%26a%3Db.xml'],
+		['a double encoded query string', 'index.php%253Fa%253Db.xml'],
+		['a fragment', 'index.php%23.xml'],
+		['dot segments', '../private/a.xml'],
+		['encoded dot segments', '%2e%2e/private/a.xml'],
+		['double encoded dot segments', '%252e%252e/private/a.xml'],
+		['a dot segment in the middle', 'a/../b.xml'],
+		['a backslash', 'a%5C..%5Cb.xml'],
+		['an empty segment', 'a//b.xml'],
+		['an absolute URL', 'http://localhost:8080/a.xml'],
+		['user info', '@localhost/a.xml'],
+		['a port', ':8080/a.xml'],
+		['a line break', 'a.xml%0A'],
+		['a null byte', 'a%00.xml'],
+		['a fullwidth question mark', 'index.php%EF%BC%9Fa.xml'],
+		['a list of values', 'a.xml,b?c.xml'],
+	])('does not send a request for %s', async (name, path) => {
+		const fetchSpy = jest
+			.spyOn(global, 'fetch')
+			.mockReset()
+			.mockImplementation(sitemapResponse);
+
+		const result = await createSitemaps.handleSitemapPath(
+			requestFor(path),
+			config,
+		);
+
+		expect(result).toBeUndefined();
+		expect(fetchSpy).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		['another path', 'http://headless.local/post-sitemap1.xml', 301],
+		['a trailing slash', '/post-sitemap.xml/', 302],
+		['https', 'https://headless.local/post-sitemap.xml', 308],
+	])('follows a redirect to %s on the same host', async (name, to, status) => {
+		const fetchSpy = jest
+			.spyOn(global, 'fetch')
+			.mockReset()
+			.mockImplementationOnce(() => redirectTo(to, status))
+			.mockImplementationOnce(sitemapResponse);
+
+		const result = await createSitemaps.handleSitemapPath(
+			requestFor('post-sitemap.xml'),
+			config,
+		);
+
+		expect(result?.status).toBe(200);
+		expect(fetchSpy.mock.calls.map(([url]) => url)).toEqual([
+			'http://headless.local/post-sitemap.xml',
+			new URL(to, 'http://headless.local').href,
+		]);
+	});
+
+	it.each([
+		['another host', 'http://localhost/a.xml'],
+		['another port', 'http://headless.local:8080/a.xml'],
+		['a protocol-relative URL', '//localhost/a.xml'],
+		['another protocol', 'ftp://headless.local/a.xml'],
+	])('does not follow a redirect to %s', async (name, to) => {
+		const fetchSpy = jest
+			.spyOn(global, 'fetch')
+			.mockReset()
+			.mockImplementationOnce(() => redirectTo(to))
+			.mockImplementation(sitemapResponse);
+
+		const result = await createSitemaps.handleSitemapPath(
+			requestFor('post-sitemap.xml'),
+			config,
+		);
+
+		expect(result).toBeUndefined();
+		expect(fetchSpy).toHaveBeenCalledTimes(1);
+	});
+
+	it('does not follow a redirect from https to http or a redirect loop', async () => {
+		const fetchSpy = jest
+			.spyOn(global, 'fetch')
+			.mockReset()
+			.mockImplementationOnce(() => redirectTo('https://headless.local/a.xml'))
+			.mockImplementationOnce(() => redirectTo('http://headless.local/a.xml'));
+
+		expect(
+			await createSitemaps.handleSitemapPath(requestFor('a.xml'), config),
+		).toBeUndefined();
+		expect(fetchSpy).toHaveBeenCalledTimes(2);
+
+		fetchSpy.mockReset().mockImplementation(() => redirectTo('/a.xml'));
+
+		expect(
+			await createSitemaps.handleSitemapPath(requestFor('a.xml'), config),
+		).toBeUndefined();
+		expect(fetchSpy).toHaveBeenCalledTimes(6);
+	});
+
+	it('writes decoded values from WordPress as text', async () => {
+		jest
+			.spyOn(global, 'fetch')
+			.mockReset()
+			.mockImplementationOnce(() =>
+				Promise.resolve(
+					new Response(
+						`<urlset>
+						<url><loc>http://headless.local/?a=1&#038;b=2</loc></url>
+						<url><loc>x&#60;b&#62;</loc><lastmod><![CDATA[<b>]]></lastmod></url>
+					</urlset>`,
+						{ headers: { 'content-type': 'application/xml' } },
+					),
+				),
+			);
+
+		const result = await createSitemaps.handleSitemapPath(
+			requestFor('post-sitemap.xml'),
+			config,
+		);
+		const xml = await result?.text();
+
+		expect(xml).toContain('<loc>http://localhost:3000/?a=1&amp;b=2</loc>');
+		expect(xml).toContain('<loc>x&lt;b&gt;</loc>');
+		expect(xml).toContain('<lastmod>&lt;b&gt;</lastmod>');
+	});
+
+	// --- Review change 1: refuse non-XML content-type ---
+
+	it('returns undefined when WordPress returns a non-XML content-type', async () => {
+		jest
+			.spyOn(global, 'fetch')
+			.mockReset()
+			.mockImplementationOnce(() =>
+				Promise.resolve(
+					new Response('{"errors":[{"message":"bad"}]}', {
+						headers: { 'content-type': 'application/json' },
+					}),
+				),
+			);
+
+		const result = await createSitemaps.handleSitemapPath(
+			requestFor('post-sitemap.xml'),
+			config,
+		);
+
+		expect(result).toBeUndefined();
+	});
+
+	it('returns undefined when WordPress returns no content-type header', async () => {
+		jest
+			.spyOn(global, 'fetch')
+			.mockReset()
+			.mockImplementationOnce(() =>
+				Promise.resolve(new Response('<urlset></urlset>')),
+			);
+
+		const result = await createSitemaps.handleSitemapPath(
+			requestFor('post-sitemap.xml'),
+			config,
+		);
+
+		expect(result).toBeUndefined();
+	});
+
+	// --- Review change 2: redirect target must pass the path pattern ---
+
+	it.each([
+		['a query string', 'http://headless.local/index.php?graphql'],
+		['a fragment', 'http://headless.local/sitemap.xml#fragment'],
+		['dot segments', 'http://headless.local/../etc/passwd'],
+		['no .xml extension', 'http://headless.local/wp-admin'],
+	])(
+		'does not follow a redirect whose target path is %s',
+		async (name, to) => {
+			const fetchSpy = jest
+				.spyOn(global, 'fetch')
+				.mockReset()
+				.mockImplementationOnce(() =>
+					Promise.resolve(
+						new Response(null, { status: 301, headers: { location: to } }),
+					),
+				)
+				.mockImplementation(sitemapResponse);
+
+			const result = await createSitemaps.handleSitemapPath(
+				requestFor('post-sitemap.xml'),
+				config,
+			);
+
+			expect(result).toBeUndefined();
+			// Only the first fetch should have been called — the redirect was not followed.
+			expect(fetchSpy).toHaveBeenCalledTimes(1);
+		},
+	);
+
+	// --- Review change 3: redirect response body is cancelled ---
+
+	it('cancels the redirect response body before following the redirect', async () => {
+		const cancelSpy = jest.fn().mockResolvedValue(undefined);
+		const redirectRes = new Response(null, {
+			status: 301,
+			headers: { location: 'http://headless.local/post-sitemap2.xml' },
+		});
+		Object.defineProperty(redirectRes, 'body', {
+			value: { cancel: cancelSpy },
+		});
+
+		jest
+			.spyOn(global, 'fetch')
+			.mockReset()
+			.mockImplementationOnce(() => Promise.resolve(redirectRes))
+			.mockImplementationOnce(sitemapResponse);
+
+		await createSitemaps.handleSitemapPath(
+			requestFor('post-sitemap.xml'),
+			config,
+		);
+
+		expect(cancelSpy).toHaveBeenCalledTimes(1);
 	});
 });

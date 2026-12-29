@@ -63,6 +63,23 @@ export interface SitemapSchemaSitemapElement {
 }
 
 /**
+ * Escapes a value for use as XML text. The sitemap parser decodes entities, so
+ * values must be encoded again when they are written. Entities that are already
+ * in the value are kept, so that "&amp;" does not become "&amp;amp;".
+ *
+ * @param {string|number} value The value to escape
+ * @returns {string}
+ */
+function escapeXml(value: string | number): string {
+	return String(value)
+		.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[\da-fA-F]+);)/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;')
+		.replace(/"/g, '&quot;')
+		.replace(/'/g, '&apos;');
+}
+
+/**
  * Creates an XML sitemap index file from a list of sitemap URLs
  *
  * @param {SitemapSchemaSitemapElement[]} sitemaps A list of sitemap URL objects
@@ -75,11 +92,11 @@ export function createSitemapIndex(
       <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
       ${sitemaps
 				.map((sitemap) => {
-					const loc = `<loc>${sitemap.loc}</loc>`;
+					const loc = `<loc>${escapeXml(sitemap.loc)}</loc>`;
 					let lastmod = '';
 
 					if (sitemap?.lastmod) {
-						lastmod = `<lastmod>${sitemap.lastmod}</lastmod>`;
+						lastmod = `<lastmod>${escapeXml(sitemap.lastmod)}</lastmod>`;
 					}
 
 					return `<sitemap>
@@ -107,21 +124,23 @@ export function createSitemap(urls: SitemapSchemaUrlElement[]): Response {
     <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
       ${urls
 				.map((url) => {
-					const loc = `<loc>${url.loc}</loc>`;
+					const loc = `<loc>${escapeXml(url.loc)}</loc>`;
 					let lastmod = '';
 					let changefreq = '';
 					let priority = '';
 
 					if (url?.lastmod) {
-						lastmod = `<lastmod>${url.lastmod}</lastmod>`;
+						lastmod = `<lastmod>${escapeXml(url.lastmod)}</lastmod>`;
 					}
 
 					if (url?.changefreq) {
-						changefreq = `<changefreq>${url.changefreq}</changefreq>`;
+						changefreq = `<changefreq>${escapeXml(
+							url.changefreq,
+						)}</changefreq>`;
 					}
 
 					if (url?.priority) {
-						priority = `<priority>${url.priority}</priority>`;
+						priority = `<priority>${escapeXml(url.priority)}</priority>`;
 					}
 
 					return `<url>

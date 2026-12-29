@@ -44,6 +44,69 @@ const parserConfig: Partial<X2jOptions> = {
 };
 
 /**
+ * Matches the path of a sitemap file as WordPress core and the SEO plugins
+ * publish it, including installs in a subdirectory. Everything else, such as a
+ * query string, a fragment, an encoded character or a dot segment, is refused.
+ *
+ * @example wp-sitemap-posts-post-1.xml
+ * @example blog/post-sitemap2.xml
+ */
+const SITEMAP_PATH_PATTERN = /^(?:[\w~-][\w.~-]*\/)*[\w~-][\w.~-]*\.xml$/i;
+
+const REDIRECT_STATUSES = [301, 302, 303, 307, 308];
+
+/**
+ * Fetches a sitemap from WordPress. Redirects are only followed on the same
+ * host, where the protocol may stay the same or change to https.
+ *
+ * @param {string} url The sitemap URL
+ * @param {number} redirectsLeft How many more redirects may be followed
+ * @returns {Promise<Response|undefined>}
+ */
+async function fetchWpSitemap(
+	url: string,
+	redirectsLeft = 5,
+): Promise<Response | undefined> {
+	const res = await fetch(url, { redirect: 'manual' });
+
+	if (!REDIRECT_STATUSES.includes(res.status)) {
+		return res;
+	}
+
+	const location = res.headers.get('location');
+
+	if (!location || redirectsLeft < 1) {
+		void res.body?.cancel();
+		return undefined;
+	}
+
+	const from = new URL(url);
+	const to = new URL(location, from);
+
+	if (
+		to.host !== from.host ||
+		(to.protocol !== from.protocol && to.protocol !== 'https:')
+	) {
+		void res.body?.cancel();
+		return undefined;
+	}
+
+	// Only follow redirects to plain sitemap files — no query strings or fragments.
+	const redirectPath = trim(to.pathname, '/');
+	if (
+		!SITEMAP_PATH_PATTERN.test(redirectPath) ||
+		to.search !== '' ||
+		to.hash !== ''
+	) {
+		void res.body?.cancel();
+		return undefined;
+	}
+
+	void res.body?.cancel();
+	return fetchWpSitemap(to.href, redirectsLeft - 1);
+}
+
+/**
  * Creates the root XML sitemap index (e.g. /sitemap.xml) that lists all the
  * sitemaps provided as the sitemapPaths property in the config, in addition to
  * a sitemap for the Next.js pages provided as the pages property in the config.
@@ -256,14 +319,25 @@ export async function handleSitemapPath(
 	const searchParamString = req.url.substr(paramsIndex);
 	const urlParams = new URLSearchParams(searchParamString);
 
-	const sitemapPath = urlParams.get('sitemap') as string;
+	const sitemapPath = trim(urlParams.get('sitemap') ?? '', '/');
 
-	const wpSitemapUrl = `${trim(getWpUrl(), '/')}/${trim(sitemapPath, '/')}`;
+	// The path comes from the visitor, so only request sitemap files.
+	if (!SITEMAP_PATH_PATTERN.test(sitemapPath)) {
+		return undefined;
+	}
 
-	const res = await fetch(wpSitemapUrl);
+	const wpSitemapUrl = `${trim(getWpUrl(), '/')}/${sitemapPath}`;
+
+	const res = await fetchWpSitemap(wpSitemapUrl);
 
 	// Don't proxy the sitemap if the response was not ok.
-	if (!res.ok) {
+	if (!res?.ok) {
+		return undefined;
+	}
+
+	// Refuse non-XML responses. A JSON error from WPGraphQL was the root cause
+	// of the original XSS — it contained the malformed sitemap markup.
+	if (!res.headers.get('content-type')?.includes('xml')) {
 		return undefined;
 	}
 
