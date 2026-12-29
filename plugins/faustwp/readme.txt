@@ -56,6 +56,10 @@ Maintenance release. Sites still on 1.8.0 should update to address GHSA-q6pm-r77
 
 ### Bug Fixes
 
+* **faustwp:** restrict blockset uploads to static block assets and stop uploaded blocks from running PHP ([85e3875](https://github.com/wpengine/faustjs/commit/85e38756))
+* **faustwp:** require a super admin's Application Password to upload blocksets on Multisite ([85e3875](https://github.com/wpengine/faustjs/commit/85e38756))
+* **faustwp:** return the same login error for unknown accounts and wrong passwords ([85e3875](https://github.com/wpengine/faustjs/commit/85e38756))
+* **faustwp:** ignore redirect_uri on invalid logout URLs ([85e3875](https://github.com/wpengine/faustjs/commit/85e38756))
 * **faustwp:** mark the plugin tested up to WordPress 7.2 ([#2755](https://github.com/wpengine/faustjs/issues/2755)) ([66586c1](https://github.com/wpengine/faustjs/commit/66586c1e9ebd7b26586250e38c0b9a724ded1fa5))
 
 = 1.9.2 =

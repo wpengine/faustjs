@@ -3,6 +3,13 @@
 ## [4.1.3](https://github.com/wpengine/faustjs/compare/@faustwp/core@4.1.2...@faustwp/core@4.1.3) (2026-12-29)
 
 
+### Bug Fixes
+
+* **faustwp-core:** validate the sitemap path and escape sitemap XML ([5e85c93](https://github.com/wpengine/faustjs/commit/5e85c93d))
+* **faustwp-core:** keep the refresh token out of the token response and stop caching it ([888c866](https://github.com/wpengine/faustjs/commit/888c8668))
+* **faustwp-core:** return a 401 instead of a 500 for a malformed authorization code ([888c866](https://github.com/wpengine/faustjs/commit/888c8668))
+
+
 ### Dependencies
 
 * bump js-sha256 from 1.0.0 to 1.1.0 in the production-dependencies group ([#2743](https://github.com/wpengine/faustjs/issues/2743)) ([bfbe4c7](https://github.com/wpengine/faustjs/commit/bfbe4c78818c34a259235c14241617aa1c526292))
