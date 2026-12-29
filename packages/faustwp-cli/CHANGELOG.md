@@ -1,5 +1,12 @@
 # @faustwp/cli
 
+## [4.1.3](https://github.com/wpengine/faustjs/compare/@faustwp/cli@4.1.2...@faustwp/cli@4.1.3) (2026-12-29)
+
+
+### Dependencies
+
+* bump the production-dependencies group with 3 updates ([#2761](https://github.com/wpengine/faustjs/issues/2761)) ([335c256](https://github.com/wpengine/faustjs/commit/335c2562b27684e7e0a6af28daac10a3144c65d7))
+
 ## [4.1.2](https://github.com/wpengine/faustjs/compare/@faustwp/cli@4.1.1...@faustwp/cli@4.1.2) (2026-11-17)
 
 
