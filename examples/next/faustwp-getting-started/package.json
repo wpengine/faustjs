@@ -23,7 +23,7 @@
 	},
 	"devDependencies": {
 		"next-secure-headers": "^2.2.0",
-		"sass": "1.108.2"
+		"sass": "1.109.0"
 	},
 	"engines": {
 		"node": ">=22",
