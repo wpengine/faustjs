@@ -42,7 +42,7 @@
 		"symbol-observable": "^4.0.0",
 		"throat": "^6.0.2",
 		"ts-invariant": "^0.10.3",
-		"ts-jest": "^29.4.15",
+		"ts-jest": "^29.4.16",
 		"ts-loader": "^9.6.2",
 		"tslib": "^2.9.1",
 		"typedarray-to-buffer": "4.0.0",
